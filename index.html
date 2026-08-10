@@ -18,6 +18,23 @@
 html,body{margin:0;padding:0;background:linear-gradient(180deg,var(--page-bg-start) 0%,var(--page-bg-end) 100%);color:var(--text);font-family:"Times New Roman",Georgia,serif}
 body{padding:18px}
 body{position:relative;min-height:100vh;transition:background .25s ease,color .25s ease}
+.grid-bg{
+  position:fixed;
+  inset:0;
+  z-index:0;
+  pointer-events:none;
+  opacity:.52;
+  background-image:
+    linear-gradient(rgba(89,135,197,.12) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(89,135,197,.12) 1px, transparent 1px);
+  background-size:24px 24px;
+}
+body.theme-dark .grid-bg{
+  opacity:.34;
+  background-image:
+    linear-gradient(rgba(135,169,220,.12) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(135,169,220,.12) 1px, transparent 1px);
+}
 .constellation-bg{position:fixed;inset:0;z-index:0;pointer-events:none;opacity:0;transition:opacity .25s ease;background:
   radial-gradient(circle at 12% 22%, rgba(255,255,255,.85) 0 1px, transparent 1.6px),
   radial-gradient(circle at 20% 72%, rgba(255,255,255,.8) 0 1.1px, transparent 1.7px),
@@ -96,6 +113,25 @@ body.theme-dark .svg-box svg line[stroke="#94A3B8"]{
 .badge,.tag{display:inline-flex;align-items:center;padding:7px 11px;border-radius:999px;background:var(--chip-bg);border:1px solid var(--chip-border);color:var(--line);font-weight:700}
 .stats{display:flex;gap:10px;flex-wrap:wrap;font-size:16px}
 .stats span{padding:8px 11px;background:var(--stat-bg);border:1px solid var(--stat-border);border-radius:12px}
+.timer-stat b{font-variant-numeric:tabular-nums;letter-spacing:.02em}
+.timer-control,.timer-reset{
+  padding:8px 11px;
+  border-radius:12px;
+  font:700 15px inherit;
+  border:1px solid var(--stat-border);
+}
+.timer-control{
+  background:var(--line);
+  color:#fff;
+}
+.timer-reset{
+  background:var(--stat-bg);
+  color:var(--line);
+}
+body.theme-dark .timer-control{
+  background:#8fb8ff;
+  color:#08111f;
+}
 .progress-wrap{display:grid;grid-template-columns:1fr auto;gap:12px;align-items:center;margin-top:17px}
 .progress{height:15px;border-radius:999px;background:var(--progress-bg);overflow:hidden;border:1px solid var(--progress-border)}
 .progress-bar{height:100%;width:0;background:linear-gradient(90deg,var(--line),#4f79db)}
@@ -135,7 +171,27 @@ button.ok{background:var(--green);color:#fff}
 .feedback.info{display:block;background:var(--info-bg,#f4f8ff);color:var(--info-text,#24364d);border:1px solid var(--info-border,#d9e6fb)}
 .status-line{font-size:17px;font-weight:700;color:var(--line);margin-top:9px;min-height:24px}
 .hidden{display:none!important}
-.builder-desc{font-size:18px;line-height:1.45;background:var(--soft-panel);padding:12px 14px;border-radius:14px;border:1px solid var(--soft-panel-border)}
+.builder-desc{font-size:18px;line-height:1.45}
+.motion-steps{display:grid;gap:9px}
+.motion-step{
+  display:grid;
+  grid-template-columns:88px 1fr;
+  gap:12px;
+  align-items:start;
+  background:var(--soft-panel);
+  padding:11px 13px;
+  border-radius:13px;
+  border:1px solid var(--soft-panel-border);
+}
+.motion-time{
+  color:var(--line);
+  font-weight:700;
+  white-space:nowrap;
+}
+.motion-text{color:var(--text)}
+@media(max-width:560px){
+  .motion-step{grid-template-columns:1fr;gap:4px}
+}
 .legend-inline{display:flex;gap:9px;flex-wrap:wrap;margin-top:10px}
 .legend-inline span{padding:7px 10px;border-radius:999px;border:1px solid var(--soft-panel-border);background:var(--soft-panel);font-size:15px}
 .final-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
@@ -160,6 +216,7 @@ body.theme-dark button.ok{background:#79d79a;color:#07160d}
 </style>
 </head>
 <body>
+<div class="grid-bg" aria-hidden="true"></div>
 <div class="constellation-bg" aria-hidden="true"></div>
 <div class="app">
   <section class="hero">
@@ -173,6 +230,9 @@ body.theme-dark button.ok{background:#79d79a;color:#07160d}
         <span>Этап: <b id="stageCounter">1 / 4</b></span>
         <span>Баллы: <b id="scoreCounter">0 / 30</b></span>
         <span>Пройдено: <b id="doneCounter">0 / 4</b></span>
+        <span class="timer-stat">Время: <b id="timerDisplay">00:00</b></span>
+        <button class="timer-control" id="timerToggle" type="button">Старт</button>
+        <button class="timer-reset" id="timerReset" type="button" aria-label="Сбросить таймер">Сброс</button>
       </div></div>
     </div>
     <div class="progress-wrap">
@@ -188,6 +248,88 @@ body.theme-dark button.ok{background:#79d79a;color:#07160d}
 
 <script>
 const THEME_KEY = "kinematics-theme";
+
+let timerElapsedMs = 0;
+let timerRunStartedAt = null;
+let timerInterval = null;
+
+function formatElapsed(ms){
+  const totalSeconds = Math.max(0, Math.floor(ms / 1000));
+  const minutes = Math.floor(totalSeconds / 60);
+  const seconds = totalSeconds % 60;
+  return `${String(minutes).padStart(2,"0")}:${String(seconds).padStart(2,"0")}`;
+}
+
+function getElapsedMs(){
+  return timerElapsedMs + (timerRunStartedAt === null ? 0 : Date.now() - timerRunStartedAt);
+}
+
+function updateTimer(){
+  const el = document.getElementById("timerDisplay");
+  if(el) el.textContent = formatElapsed(getElapsedMs());
+}
+
+function updateTimerButton(){
+  const btn = document.getElementById("timerToggle");
+  if(!btn) return;
+  btn.textContent = timerRunStartedAt === null ? (getElapsedMs() > 0 ? "Продолжить" : "Старт") : "Пауза";
+}
+
+function startTimer(){
+  if(timerRunStartedAt !== null) return;
+  timerRunStartedAt = Date.now();
+  updateTimer();
+  updateTimerButton();
+  if(timerInterval) clearInterval(timerInterval);
+  timerInterval = setInterval(updateTimer, 1000);
+}
+
+function pauseTimer(){
+  if(timerRunStartedAt === null) return;
+  timerElapsedMs += Date.now() - timerRunStartedAt;
+  timerRunStartedAt = null;
+  if(timerInterval){
+    clearInterval(timerInterval);
+    timerInterval = null;
+  }
+  updateTimer();
+  updateTimerButton();
+}
+
+function resetTimer(){
+  if(timerInterval){
+    clearInterval(timerInterval);
+    timerInterval = null;
+  }
+  timerElapsedMs = 0;
+  timerRunStartedAt = null;
+  updateTimer();
+  updateTimerButton();
+}
+
+function stopTimer(){
+  pauseTimer();
+}
+
+function initTimerControls(){
+  updateTimer();
+  updateTimerButton();
+
+  const toggle = document.getElementById("timerToggle");
+  const reset = document.getElementById("timerReset");
+
+  if(toggle){
+    toggle.addEventListener("click",()=>{
+      if(timerRunStartedAt === null) startTimer();
+      else pauseTimer();
+    });
+  }
+
+  if(reset){
+    reset.addEventListener("click",resetTimer);
+  }
+}
+
 function applyTheme(theme){
   const dark = theme === "dark";
   document.body.classList.toggle("theme-dark", dark);
@@ -528,14 +670,28 @@ function renderStage4(){
     <div class="stage-title"><div><div class="stage-num">Этап 4</div><h2>Постройте график <i>v<sub>x</sub>(t)</i> по описанию</h2></div><div class="tag">Финальное задание</div></div>
     <p class="lead">Перетаскивайте синие точки вверх и вниз. Точки фиксируются на линиях сетки.</p>
     <div class="builder-desc">
-      В момент <b>t = 0</b> тело находится в покое.<br>
-      В течение первых <b>3 с</b> тело движется <b>по направлению оси Ox</b>, и <b>модуль скорости увеличивается</b>.<br>
-      Следующие <b>2 с</b> движение <b>равномерное</b>.<br>
-      За следующие <b>2 с</b> модуль скорости <b>уменьшается до нуля</b>.<br>
-      После этого тело движется <b>против направления оси Ox</b>, увеличивая модуль скорости.
+      <p class="lead" style="margin-bottom:10px"><b>Постройте график проекции скорости v<sub>x</sub>(t) по описанию движения.</b></p>
+      <div class="motion-steps">
+        <div class="motion-step">
+          <div class="motion-time">0–3 с</div>
+          <div class="motion-text">В начальный момент тело покоится. Затем оно движется <b>по направлению оси Ox</b>, модуль скорости увеличивается. К моменту <b>t = 3 с</b> модуль скорости равен <b>2 м/с</b>.</div>
+        </div>
+        <div class="motion-step">
+          <div class="motion-time">3–5 с</div>
+          <div class="motion-text">Тело продолжает двигаться <b>по направлению оси Ox</b> с постоянной скоростью.</div>
+        </div>
+        <div class="motion-step">
+          <div class="motion-time">5–7 с</div>
+          <div class="motion-text">Тело движется <b>по направлению оси Ox</b>, модуль скорости уменьшается. В момент <b>t = 7 с</b> тело останавливается.</div>
+        </div>
+        <div class="motion-step">
+          <div class="motion-time">7–10 с</div>
+          <div class="motion-text">Тело движется <b>против направления оси Ox</b>, модуль скорости увеличивается. К моменту <b>t = 10 с</b> модуль скорости равен <b>3 м/с</b>.</div>
+        </div>
+      </div>
     </div>
     <div class="grid-2" style="margin-top:14px">
-      <div class="task-card"><h3>Построение</h3><div class="svg-box">${drawBuilder()}</div><div class="legend-inline"><span>моменты времени: 0, 3, 5, 7 и 10 с</span><span>ненулевые значения скорости выбираются свободно</span></div></div>
+      <div class="task-card"><h3>Построение</h3><div class="svg-box">${drawBuilder()}</div><div class="legend-inline"><span>Ключевые моменты времени: 0, 3, 5, 7 и 10 с</span></div></div>
       <div class="task-card"><h3>Действия</h3><div class="btn-row"><button class="primary" id="check4">Проверить</button><button class="secondary" id="reset4">Сбросить</button><button class="ok hidden" id="finalBtn">Показать итог</button></div><div class="feedback" id="fb4"></div></div>
     </div>
   `);
@@ -601,17 +757,18 @@ function bindBuilder(){
 
 function checkStage4(){
   const v=appState.builder.values;
-  const criteria=[v[0]===0,v[1]>0,v[2]===v[1]&&v[2]>0,v[3]===0,v[4]<0];
+  const criteria=[v[0]===0,v[1]===2,v[2]===2,v[3]===0,v[4]===-3];
   const ok=criteria.every(Boolean);
   if(!appState.stageDone[3]){appState.score+=ok?2:0;appState.correct+=ok?2:0;appState.diagnostics.build.ok+=ok?2:0;appState.diagnostics.build.total+=2;appState.stageDone[3]=true}
   const details=[
-    `${criteria[0]?'✓':'✗'} при t = 0: vₓ = 0`,`${criteria[1]?'✓':'✗'} к t = 3 с: vₓ > 0`,`${criteria[2]?'✓':'✗'} от 3 до 5 с: vₓ = const > 0`,`${criteria[3]?'✓':'✗'} при t = 7 с: vₓ = 0`,`${criteria[4]?'✓':'✗'} после 7 с: vₓ < 0`
+    `${criteria[0]?'✓':'✗'} при t = 0: vₓ = 0`,`${criteria[1]?'✓':'✗'} при t = 3 с: vₓ = +2 м/с`,`${criteria[2]?'✓':'✗'} при t = 5 с: vₓ = +2 м/с`,`${criteria[3]?'✓':'✗'} при t = 7 с: vₓ = 0`,`${criteria[4]?'✓':'✗'} при t = 10 с: vₓ = −3 м/с`
   ].join('<br>');
   showFeedback('fb4',ok?'ok':'info',`${ok?'Верно.':'Не всё верно.'}<br>${details}`);
   document.getElementById('finalBtn').classList.remove('hidden');updateTop();
 }
 
 function renderFinal(){
+  stopTimer();
   document.getElementById('progressBar').style.width='100%';
   const blocks=Object.values(appState.diagnostics).map(item=>{
     const ratio=item.total?item.ok/item.total:0,status=ratio>=.75?'ok':ratio>=.45?'info':'bad';
@@ -624,13 +781,14 @@ function renderFinal(){
   if(appState.diagnostics.dir.ok<appState.diagnostics.dir.total)rec.push('<li>Повторите ситуации с vₓ = 0 и изменением направления движения.</li>');
   if(appState.diagnostics.build.ok<appState.diagnostics.build.total)rec.push('<li>Ещё раз соберите график vₓ(t) по словесному описанию движения.</li>');
   if(!rec.length)rec.push('<li>Все типы заданий выполнены уверенно.</li>');
-  mount(`<div class="stage-title"><div><div class="stage-num">Итог</div><h2>Результаты тренажёра</h2></div><div class="tag">Баллы: ${appState.score} / 30</div></div><div class="final-grid">${blocks}</div><div class="summary-card" style="margin-top:14px"><h3>Рекомендации</h3><ul>${rec.join('')}</ul></div><div class="btn-row"><button class="primary" id="restart">Пройти заново</button><button class="secondary" id="back4">Вернуться к построению</button></div>`);
+  mount(`<div class="stage-title"><div><div class="stage-num">Итог</div><h2>Результаты тренажёра</h2></div><div style="display:flex;gap:8px;flex-wrap:wrap"><div class="tag">Баллы: ${appState.score} / 30</div><div class="tag">Время: ${formatElapsed(getElapsedMs())}</div></div></div><div class="final-grid">${blocks}</div><div class="summary-card" style="margin-top:14px"><h3>Рекомендации</h3><ul>${rec.join('')}</ul></div><div class="btn-row"><button class="primary" id="restart">Пройти заново</button><button class="secondary" id="back4">Вернуться к построению</button></div>`);
   document.getElementById('restart').addEventListener('click',()=>location.reload());
   document.getElementById('back4').addEventListener('click',()=>goToStage(3));
 }
 
 function goToStage(i){appState.stage=i;updateTop();[renderStage1,renderStage2,renderStage3,renderStage4][i]()}
 initTheme();
+initTimerControls();
 updateTop();goToStage(0);
 </script>
 </body>
