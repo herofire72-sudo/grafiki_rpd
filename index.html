@@ -1,0 +1,637 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Кинематика в графиках — интерактив</title>
+<style>
+:root{
+  --bg:#eef5ff;--card:#fff;--line:#1d3b8b;--grid:#94A3B8;--text:#1f2937;--muted:#64748b;
+  --ok:#166534;--ok-bg:#ecfdf3;--bad:#991b1b;--bad-bg:#fef2f2;--green:#2f6b4f;
+  --border:#c9d8f2;--shadow:0 8px 26px rgba(29,59,139,.10);--radius:18px;
+  --page-bg-start:#f7fbff;--page-bg-end:#eef5ff;--chip-bg:#f0f7ff;--chip-border:#d6e3fb;
+  --stat-bg:#f8fbff;--stat-border:#dde8fb;--progress-bg:#dfe9fb;--progress-border:#c8d8f2;
+  --soft-panel:#fbfdff;--soft-panel-border:#dbe7fb;--field-bg:#fbfdff;--field-border:#d6e3fb;
+  --secondary-bg:#edf4ff;--secondary-border:#d3e0f8;--answer-border:#bfcff0;
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0;background:linear-gradient(180deg,var(--page-bg-start) 0%,var(--page-bg-end) 100%);color:var(--text);font-family:"Times New Roman",Georgia,serif}
+body{padding:18px}
+body{position:relative;min-height:100vh;transition:background .25s ease,color .25s ease}
+.constellation-bg{position:fixed;inset:0;z-index:0;pointer-events:none;opacity:0;transition:opacity .25s ease;background:
+  radial-gradient(circle at 12% 22%, rgba(255,255,255,.85) 0 1px, transparent 1.6px),
+  radial-gradient(circle at 20% 72%, rgba(255,255,255,.8) 0 1.1px, transparent 1.7px),
+  radial-gradient(circle at 32% 38%, rgba(255,255,255,.55) 0 1px, transparent 1.6px),
+  radial-gradient(circle at 38% 16%, rgba(255,255,255,.7) 0 1.2px, transparent 1.8px),
+  radial-gradient(circle at 44% 62%, rgba(255,255,255,.65) 0 1.1px, transparent 1.7px),
+  radial-gradient(circle at 58% 28%, rgba(255,255,255,.72) 0 1.2px, transparent 1.8px),
+  radial-gradient(circle at 65% 80%, rgba(255,255,255,.68) 0 1.1px, transparent 1.7px),
+  radial-gradient(circle at 74% 46%, rgba(255,255,255,.78) 0 1.15px, transparent 1.75px),
+  radial-gradient(circle at 82% 18%, rgba(255,255,255,.52) 0 1px, transparent 1.6px),
+  radial-gradient(circle at 88% 66%, rgba(255,255,255,.75) 0 1.2px, transparent 1.8px);}
+.constellation-bg::before,.constellation-bg::after{content:"";position:absolute;inset:0;background-repeat:no-repeat;opacity:.22}
+.constellation-bg::before{background-image:
+  linear-gradient(rgba(140,177,255,.18),rgba(140,177,255,.18)),
+  linear-gradient(rgba(140,177,255,.16),rgba(140,177,255,.16)),
+  linear-gradient(rgba(140,177,255,.17),rgba(140,177,255,.17)),
+  linear-gradient(rgba(140,177,255,.16),rgba(140,177,255,.16)),
+  linear-gradient(rgba(140,177,255,.14),rgba(140,177,255,.14)),
+  linear-gradient(rgba(140,177,255,.14),rgba(140,177,255,.14));
+  background-size:120px 1px,90px 1px,110px 1px,130px 1px,80px 1px,95px 1px;
+  background-position:12% 22%, 32% 38%, 58% 28%, 65% 80%, 74% 46%, 20% 72%;
+  transform:rotate(-18deg);}
+.constellation-bg::after{background-image:
+  linear-gradient(rgba(140,177,255,.14),rgba(140,177,255,.14)),
+  linear-gradient(rgba(140,177,255,.16),rgba(140,177,255,.16)),
+  linear-gradient(rgba(140,177,255,.14),rgba(140,177,255,.14)),
+  linear-gradient(rgba(140,177,255,.15),rgba(140,177,255,.15));
+  background-size:84px 1px,76px 1px,66px 1px,72px 1px;
+  background-position:44% 62%, 82% 18%, 38% 16%, 88% 66%;
+  transform:rotate(32deg);}
+body.theme-dark{
+  --card:#0f1a2d;--line:#9fc3ff;--grid:#47556f;--text:#edf4ff;--muted:#b3c1db;
+  --ok:#8ce4a7;--ok-bg:#13281d;--bad:#ffb0b0;--bad-bg:#2c1719;--green:#8ce4a7;
+  --border:#32415d;--shadow:0 10px 28px rgba(0,0,0,.28);
+  --page-bg-start:#08111f;--page-bg-end:#0d1830;--chip-bg:#12233f;--chip-border:#294265;
+  --stat-bg:#101e35;--stat-border:#2f4466;--progress-bg:#13233d;--progress-border:#2f4466;
+  --soft-panel:#101a2b;--soft-panel-border:#31415d;--field-bg:#101a2b;--field-border:#32415d;
+  --secondary-bg:#162742;--secondary-border:#365076;--answer-border:#4a6694;--info-bg:#13223a;--info-text:#dbe8ff;--info-border:#365076;
+}
+body.theme-dark .constellation-bg{opacity:.62}
+/* В тёмной теме сами графики остаются на светлом «листе».
+   Это сохраняет контраст осей, сетки и тёмно-синей линии графика. */
+body.theme-dark .svg-box{
+  background:#f7faff;
+  border-color:#506887;
+}
+body.theme-dark .svg-box svg rect{fill:#ffffff}
+body.theme-dark .svg-box svg text{
+  fill:#111827;
+  filter:none;
+}
+body.theme-dark .svg-box svg line[stroke="#000"]{
+  stroke:#000000;
+  filter:none;
+}
+body.theme-dark .svg-box svg polygon[fill="#000"]{
+  fill:#000000;
+  filter:none;
+}
+body.theme-dark .svg-box svg polyline[stroke="#1d3b8b"]{
+  stroke:#1d3b8b;
+}
+body.theme-dark .svg-box svg circle[fill="#1d3b8b"]{
+  fill:#1d3b8b;
+}
+body.theme-dark .svg-box svg line[stroke="#94A3B8"]{
+  stroke:#94A3B8;
+}
+
+.app{max-width:1180px;margin:0 auto;position:relative;z-index:1}
+.hero,.card,.mini-card,.task-card,.summary-card{background:var(--card);border:1.5px solid var(--border);border-radius:var(--radius);box-shadow:var(--shadow)}
+.hero{padding:20px 22px;margin-bottom:16px}
+.hero-top{display:flex;align-items:flex-start;justify-content:space-between;gap:14px;flex-wrap:wrap}
+.hero h1{margin:8px 0 0;color:var(--line);font-size:34px;line-height:1.05}
+.subtitle{margin-top:8px;color:var(--muted);font-size:18px;max-width:820px}
+.badge,.tag{display:inline-flex;align-items:center;padding:7px 11px;border-radius:999px;background:var(--chip-bg);border:1px solid var(--chip-border);color:var(--line);font-weight:700}
+.stats{display:flex;gap:10px;flex-wrap:wrap;font-size:16px}
+.stats span{padding:8px 11px;background:var(--stat-bg);border:1px solid var(--stat-border);border-radius:12px}
+.progress-wrap{display:grid;grid-template-columns:1fr auto;gap:12px;align-items:center;margin-top:17px}
+.progress{height:15px;border-radius:999px;background:var(--progress-bg);overflow:hidden;border:1px solid var(--progress-border)}
+.progress-bar{height:100%;width:0;background:linear-gradient(90deg,var(--line),#4f79db)}
+.card{padding:20px 22px}
+.stage-title{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap;margin-bottom:14px}
+.stage-num{font-size:19px;font-weight:700;color:var(--line)}
+.stage-title h2{margin:2px 0 0;color:var(--line);font-size:28px}
+.lead{margin:0 0 14px;font-size:19px;line-height:1.4}
+.grid-2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.grid-3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+.mini-card,.task-card,.summary-card{padding:14px}
+.mini-card h3,.task-card h3,.summary-card h3{margin:0 0 8px;color:var(--line);font-size:22px}
+.svg-box{padding:10px;background:var(--soft-panel);border:1px solid var(--soft-panel-border);border-radius:14px;overflow:hidden}
+svg{display:block;width:100%;height:auto}
+fieldset{margin:10px 0 0;padding:10px 12px;border:1px solid var(--field-border);border-radius:14px;background:var(--field-bg)}
+legend{padding:0 6px;font-weight:700;color:var(--line)}
+.choices{display:grid;gap:7px}
+.choice{display:flex;align-items:flex-start;gap:9px;padding:7px 8px;border-radius:9px;cursor:pointer}
+.choice:hover{background:var(--chip-bg)}
+.choice input{transform:translateY(2px)}
+.select-row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.input-group{display:grid;gap:6px}
+.input-group label{font-weight:700;color:var(--line)}
+select{width:100%;padding:11px 12px;border-radius:12px;border:1.5px solid var(--field-border);background:var(--card);color:var(--text);font:17px inherit}
+.btn-row{display:flex;gap:10px;flex-wrap:wrap;margin-top:15px}
+button{appearance:none;border:none;border-radius:12px;padding:12px 16px;font:700 17px inherit;cursor:pointer;transition:.15s transform ease,.15s opacity ease,.15s background ease}
+button:hover{transform:translateY(-1px)}
+button:disabled{opacity:.52;cursor:not-allowed;transform:none}
+button.primary{background:var(--line);color:#fff}
+button.secondary{background:var(--secondary-bg);color:var(--line);border:1px solid var(--secondary-border)}
+button.answer-choice{background:var(--card);color:var(--line);border:1.5px solid var(--answer-border)}
+button.answer-choice.selected{background:var(--line);color:#fff;border-color:var(--line)}
+button.ok{background:var(--green);color:#fff}
+.feedback{margin-top:14px;padding:13px 15px;border-radius:14px;font-size:18px;line-height:1.4;display:none}
+.feedback.ok{display:block;background:var(--ok-bg);color:var(--ok);border:1px solid #b8e3ca}
+.feedback.bad{display:block;background:var(--bad-bg);color:var(--bad);border:1px solid #f2c4c4}
+.feedback.info{display:block;background:var(--info-bg,#f4f8ff);color:var(--info-text,#24364d);border:1px solid var(--info-border,#d9e6fb)}
+.status-line{font-size:17px;font-weight:700;color:var(--line);margin-top:9px;min-height:24px}
+.hidden{display:none!important}
+.builder-desc{font-size:18px;line-height:1.45;background:var(--soft-panel);padding:12px 14px;border-radius:14px;border:1px solid var(--soft-panel-border)}
+.legend-inline{display:flex;gap:9px;flex-wrap:wrap;margin-top:10px}
+.legend-inline span{padding:7px 10px;border-radius:999px;border:1px solid var(--soft-panel-border);background:var(--soft-panel);font-size:15px}
+.final-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.summary-card ul{margin:8px 0 0;padding-left:22px}
+.summary-card li{margin:6px 0;font-size:18px}
+.foot{margin-top:15px;text-align:center;font-size:16px;color:var(--muted)}
+.foot a{color:var(--line);text-decoration:none;font-weight:700}
+#builderSvg{touch-action:none;user-select:none;-webkit-user-select:none}
+.drag-point{touch-action:none}
+.hero-controls{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.theme-switch{background:var(--secondary-bg);color:var(--line);border:1px solid var(--secondary-border);padding:10px 14px;border-radius:999px;font:700 16px inherit}
+.theme-switch:hover{background:var(--chip-bg)}
+body.theme-dark .foot a{color:#b8d2ff}
+body.theme-dark button.primary{background:#8fb8ff;color:#08111f}
+body.theme-dark button.answer-choice.selected{background:#8fb8ff;color:#08111f;border-color:#8fb8ff}
+body.theme-dark button.ok{background:#79d79a;color:#07160d}
+@media(max-width:940px){.grid-3{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:760px){
+  body{padding:10px}.hero,.card{padding:16px}.grid-2,.grid-3,.select-row,.final-grid{grid-template-columns:1fr}
+  .hero h1{font-size:28px}.stage-title h2{font-size:24px}.lead{font-size:18px}
+}
+</style>
+</head>
+<body>
+<div class="constellation-bg" aria-hidden="true"></div>
+<div class="app">
+  <section class="hero">
+    <div class="hero-top">
+      <div>
+        <div class="badge">ФИЗИКА · ЕГЭ</div>
+        <h1>Кинематика в графиках</h1>
+        <div class="subtitle">Чтение графиков x(t) и vₓ(t), направление движения, изменение модуля скорости и построение графика по описанию.</div>
+      </div>
+      <div class="hero-controls"><button class="theme-switch" id="themeToggle" type="button">☾ Тёмная тема</button><div class="stats">
+        <span>Этап: <b id="stageCounter">1 / 4</b></span>
+        <span>Баллы: <b id="scoreCounter">0 / 30</b></span>
+        <span>Пройдено: <b id="doneCounter">0 / 4</b></span>
+      </div></div>
+    </div>
+    <div class="progress-wrap">
+      <div class="progress"><div class="progress-bar" id="progressBar"></div></div>
+      <div class="tag" id="stageLabel">1. График x(t)</div>
+    </div>
+  </section>
+
+  <main class="card" id="stageContainer"></main>
+
+  <div class="foot">2026 · Кондакова И.С. · <a href="https://vk.ru/phizege" target="_blank" rel="noopener">vk.ru/phizege</a></div>
+</div>
+
+<script>
+const THEME_KEY = "kinematics-theme";
+function applyTheme(theme){
+  const dark = theme === "dark";
+  document.body.classList.toggle("theme-dark", dark);
+  const btn = document.getElementById("themeToggle");
+  if(btn){
+    btn.textContent = dark ? "☀ Светлая тема" : "☾ Тёмная тема";
+    btn.setAttribute("aria-label", dark ? "Переключить на светлую тему" : "Переключить на тёмную тему");
+  }
+}
+function initTheme(){
+  const saved = localStorage.getItem(THEME_KEY);
+  applyTheme(saved === "dark" ? "dark" : "light");
+  const btn = document.getElementById("themeToggle");
+  if(btn){
+    btn.addEventListener("click",()=>{
+      const next = document.body.classList.contains("theme-dark") ? "light" : "dark";
+      localStorage.setItem(THEME_KEY, next);
+      applyTheme(next);
+    });
+  }
+}
+
+const appState={
+  stage:0,score:0,correct:0,stageDone:[false,false,false,false],
+  diagnostics:{
+    xt:{ok:0,total:0,name:'чтение графика x(t)'},
+    vt:{ok:0,total:0,name:'чтение графика vₓ(t)'},
+    dir:{ok:0,total:0,name:'изменение направления'},
+    build:{ok:0,total:0,name:'построение vₓ(t)'}
+  },
+  stage1Index:0,
+  stage2Index:0,
+  stage3Index:0,
+  stage3Decision:null,
+  stage3Selection:null,
+  builder:{values:[0,0,0,0,0],dragging:null}
+};
+
+const stage1Graphs=[
+  {kind:'posAbove',direction:'По направлению оси Ox',sign:'vₓ > 0'},
+  {kind:'negAbove',direction:'Против направления оси Ox',sign:'vₓ < 0'},
+  {kind:'zeroAbove',direction:'Тело покоится',sign:'vₓ = 0'},
+  {kind:'posBelow',direction:'По направлению оси Ox',sign:'vₓ > 0'},
+  {kind:'negBelow',direction:'Против направления оси Ox',sign:'vₓ < 0'},
+  {kind:'zeroBelow',direction:'Тело покоится',sign:'vₓ = 0'}
+];
+
+const stage2Tasks=[
+  {vxSign:'pos',aSign:'pos',direction:'По направлению оси Ox',speed:'Модуль скорости увеличивается',explain:'vₓ > 0, поэтому тело движется по направлению Ox. На участке |vₓ| увеличивается.'},
+  {vxSign:'pos',aSign:'neg',direction:'По направлению оси Ox',speed:'Модуль скорости уменьшается',explain:'vₓ > 0, поэтому тело движется по направлению Ox. На участке |vₓ| уменьшается.'},
+  {vxSign:'neg',aSign:'neg',direction:'Против направления оси Ox',speed:'Модуль скорости увеличивается',explain:'vₓ < 0, поэтому тело движется против направления Ox. На участке |vₓ| увеличивается.'},
+  {vxSign:'neg',aSign:'pos',direction:'Против направления оси Ox',speed:'Модуль скорости уменьшается',explain:'vₓ < 0, поэтому тело движется против направления Ox. На участке |vₓ| уменьшается.'},
+  {vxSign:'pos',aSign:'zero',direction:'По направлению оси Ox',speed:'Модуль скорости не изменяется',explain:'vₓ = const > 0: тело движется по направлению Ox, модуль скорости постоянен.'},
+  {vxSign:'neg',aSign:'zero',direction:'Против направления оси Ox',speed:'Модуль скорости не изменяется',explain:'vₓ = const < 0: тело движется против направления Ox, модуль скорости постоянен.'}
+];
+
+const stage3Tasks=[
+  {points:[[0,2],[2,1],[4,0],[6,-1],[8,-2]],zeroCandidates:[4],correct:4},
+  {points:[[0,-2],[2,-1],[4,0],[6,1],[8,2]],zeroCandidates:[4],correct:4},
+  {points:[[0,2],[2,1],[4,0],[6,1],[8,2]],zeroCandidates:[4],correct:null},
+  {points:[[0,-2],[2,-1],[4,0],[6,-1],[8,-2]],zeroCandidates:[4],correct:null}
+];
+
+function shuffleArray(items){
+  for(let i=items.length-1;i>0;i--){
+    const j=Math.floor(Math.random()*(i+1));
+    [items[i],items[j]]=[items[j],items[i]];
+  }
+  return items;
+}
+
+shuffleArray(stage1Graphs);
+stage1Graphs.forEach((g,i)=>g.title=`График ${i+1}`);
+shuffleArray(stage2Tasks);
+stage2Tasks.forEach((t,i)=>t.name=`Ситуация ${i+1}`);
+shuffleArray(stage3Tasks);
+stage3Tasks.forEach((t,i)=>t.name=`График ${i+1}`);
+
+const stageLabels=['1. График x(t)','2. Анализ vₓ(t)','3. Смена направления','4. Построй свой график'];
+
+function updateTop(){
+  document.getElementById('stageCounter').textContent=`${appState.stage+1} / 4`;
+  document.getElementById('scoreCounter').textContent=`${appState.score} / 30`;
+  document.getElementById('doneCounter').textContent=`${appState.stageDone.filter(Boolean).length} / 4`;
+  document.getElementById('progressBar').style.width=`${(appState.stage/4)*100}%`;
+  document.getElementById('stageLabel').textContent=stageLabels[appState.stage]||'Итог';
+}
+
+function escapeHtml(str){return String(str).replace(/[&<>"]/g,s=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'})[s])}
+function makeChoice(name,value,text){return `<label class="choice"><input type="radio" name="${name}" value="${escapeHtml(value)}"><span>${text}</span></label>`}
+function mount(html){document.getElementById('stageContainer').innerHTML=html}
+function showFeedback(id,type,html){const el=document.getElementById(id);el.className=`feedback ${type}`;el.innerHTML=html}
+
+function drawGridGraph(config){
+  const width=config.width||360,height=config.height||240;
+  const margin={left:68,right:42,top:28,bottom:42};
+  const innerW=width-margin.left-margin.right,innerH=height-margin.top-margin.bottom;
+  const xMin=config.xMin??0,xMax=config.xMax??8,yMin=config.yMin??-3,yMax=config.yMax??3;
+  const xStep=config.xGridStep||1,yStep=config.yGridStep||1;
+  const xScale=x=>margin.left+((x-xMin)/(xMax-xMin))*innerW;
+  const yScale=y=>margin.top+((yMax-y)/(yMax-yMin))*innerH;
+  const zeroY=yScale(0),axisEndX=margin.left+innerW+9,topArrowY=margin.top-9,bottomY=margin.top+innerH;
+  let grid='';
+  for(let x=xMin;x<=xMax+1e-9;x+=xStep){const px=xScale(x);grid+=`<line x1="${px}" y1="${margin.top}" x2="${px}" y2="${bottomY}" stroke="#94A3B8" stroke-width="0.8" stroke-dasharray="3 3"/>`}
+  for(let y=yMin;y<=yMax+1e-9;y+=yStep){const py=yScale(y);grid+=`<line x1="${margin.left}" y1="${py}" x2="${margin.left+innerW}" y2="${py}" stroke="#94A3B8" stroke-width="0.8" stroke-dasharray="3 3"/>`}
+  const path=`<polyline points="${config.points.map(p=>`${xScale(p[0])},${yScale(p[1])}`).join(' ')}" fill="none" stroke="#1d3b8b" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>`;
+  const dots=(config.candidates||[]).map(c=>`<circle cx="${xScale(c)}" cy="${zeroY}" r="5" fill="#1d3b8b"/>`).join('');
+  return `<svg viewBox="0 0 ${width} ${height}" aria-label="график">
+    <rect width="${width}" height="${height}" fill="#fff"/>
+    ${grid}
+    <line x1="${margin.left}" y1="${zeroY}" x2="${axisEndX}" y2="${zeroY}" stroke="#000" stroke-width="1.8"/>
+    <polygon points="${axisEndX},${zeroY} ${axisEndX-8},${zeroY-4} ${axisEndX-8},${zeroY+4}" fill="#000"/>
+    <line x1="${margin.left}" y1="${bottomY}" x2="${margin.left}" y2="${topArrowY}" stroke="#000" stroke-width="1.8"/>
+    <polygon points="${margin.left},${topArrowY} ${margin.left-4},${topArrowY+8} ${margin.left+4},${topArrowY+8}" fill="#000"/>
+    <text x="${margin.left-12}" y="${zeroY+17}" text-anchor="end" font-size="14" font-weight="700">0</text>
+    <text x="${axisEndX-2}" y="${zeroY-8}" text-anchor="end" font-size="16" font-style="italic" font-weight="700">t</text>
+    <text x="${margin.left-10}" y="${margin.top-12}" text-anchor="end" font-size="16" font-style="italic" font-weight="700">${config.yLabel||'x'}</text>
+    ${path}${dots}
+  </svg>`;
+}
+
+function stage1Points(kind){
+  const map={
+    posAbove:[[0,1],[5,3]],negAbove:[[0,3],[5,1]],zeroAbove:[[0,2],[5,2]],
+    posBelow:[[0,-3],[5,-1]],negBelow:[[0,-1],[5,-3]],zeroBelow:[[0,-2],[5,-2]]
+  };
+  return map[kind];
+}
+
+function renderStage1(){
+  const g=stage1Graphs[appState.stage1Index];
+  const isLast=appState.stage1Index===stage1Graphs.length-1;
+  mount(`
+    <div class="stage-title"><div><div class="stage-num">Этап 1</div><h2>Читаем график координаты <i>x(t)</i></h2></div><div class="tag">График ${appState.stage1Index+1} / ${stage1Graphs.length}</div></div>
+    <p class="lead">Определите направление движения тела и знак проекции скорости <i>v<sub>x</sub></i>.</p>
+    <div class="grid-2">
+      <div class="mini-card">
+        <h3>График ${appState.stage1Index+1}</h3>
+        <div class="svg-box">${drawGridGraph({points:stage1Points(g.kind),yLabel:'x',yMin:-4,yMax:4,xMax:6,width:430,height:300})}</div>
+      </div>
+      <div class="task-card">
+        <h3>Ответ</h3>
+        <fieldset><legend>Как движется тело?</legend><div class="choices">
+          ${makeChoice('s1d','По направлению оси Ox','По направлению оси Ox')}
+          ${makeChoice('s1d','Против направления оси Ox','Против направления оси Ox')}
+          ${makeChoice('s1d','Тело покоится','Тело покоится')}
+        </div></fieldset>
+        <fieldset><legend>Знак проекции скорости</legend><div class="choices">
+          ${makeChoice('s1s','vₓ > 0','vₓ > 0')}
+          ${makeChoice('s1s','vₓ = 0','vₓ = 0')}
+          ${makeChoice('s1s','vₓ < 0','vₓ < 0')}
+        </div></fieldset>
+        <div class="btn-row">
+          <button class="primary" id="check1">Проверить</button>
+          <button class="secondary" id="reset1">Сбросить ответ</button>
+          <button class="ok hidden" id="next1">${isLast?'Перейти к этапу 2':'Следующий график'}</button>
+        </div>
+        <div class="feedback" id="fb1"></div>
+      </div>
+    </div>
+  `);
+  document.getElementById('check1').addEventListener('click',checkStage1);
+  document.getElementById('reset1').addEventListener('click',renderStage1);
+  document.getElementById('next1').addEventListener('click',nextStage1Graph);
+}
+
+function checkStage1(){
+  const g=stage1Graphs[appState.stage1Index];
+  const d=document.querySelector('input[name="s1d"]:checked');
+  const sign=document.querySelector('input[name="s1s"]:checked');
+  if(!d||!sign){
+    showFeedback('fb1','bad','Выберите оба ответа: направление движения и знак проекции скорости.');
+    return;
+  }
+  const okDir=d.value===g.direction;
+  const okSign=sign.value===g.sign;
+  const local=(okDir?1:0)+(okSign?1:0);
+  if(!g._scored){
+    appState.score+=local;
+    appState.correct+=local;
+    appState.diagnostics.xt.ok+=local;
+    appState.diagnostics.xt.total+=2;
+    g._scored=true;
+  }
+  let message='';
+  if(local===2){
+    message='Верно.';
+  }else{
+    const parts=[];
+    if(!okDir)parts.push(`направление движения: ${g.direction.toLowerCase()}`);
+    if(!okSign)parts.push(`проекция скорости: ${g.sign}`);
+    message=`Есть ошибка. Правильно: ${parts.join('; ')}.`;
+  }
+  showFeedback('fb1',local===2?'ok':'info',message);
+  document.getElementById('check1').disabled=true;
+  document.getElementById('reset1').disabled=true;
+  document.querySelectorAll('input[name="s1d"], input[name="s1s"]').forEach(el=>el.disabled=true);
+  document.getElementById('next1').classList.remove('hidden');
+  updateTop();
+}
+
+function nextStage1Graph(){
+  if(appState.stage1Index<stage1Graphs.length-1){
+    appState.stage1Index++;
+    renderStage1();
+    return;
+  }
+  appState.stageDone[0]=true;
+  updateTop();
+  goToStage(1);
+}
+
+function segmentPointsForTask(task){
+  if(task.vxSign==='pos'){
+    if(task.aSign==='pos')return [[0,1],[5,2]];
+    if(task.aSign==='neg')return [[0,2],[5,1]];
+    return [[0,1.5],[5,1.5]];
+  }
+  if(task.aSign==='neg')return [[0,-1],[5,-2]];
+  if(task.aSign==='pos')return [[0,-2],[5,-1]];
+  return [[0,-1.5],[5,-1.5]];
+}
+
+function renderStage2(){
+  const t=stage2Tasks[appState.stage2Index];
+  mount(`
+    <div class="stage-title"><div><div class="stage-num">Этап 2</div><h2>Анализируем график <i>v<sub>x</sub>(t)</i></h2></div><div class="tag">${t.name} · ${appState.stage2Index+1} / ${stage2Tasks.length}</div></div>
+    <p class="lead">Определите направление движения тела и изменение модуля скорости.</p>
+    <div class="grid-2">
+      <div class="task-card"><h3>График</h3><div class="svg-box">${drawGridGraph({points:segmentPointsForTask(t),yLabel:'vₓ',yMin:-3,yMax:3,xMax:6,width:430,height:280})}</div></div>
+      <div class="task-card"><h3>Ответ</h3><div class="select-row">
+        <div class="input-group"><label for="s2dir">Направление движения</label><select id="s2dir"><option value="">Выберите</option><option>По направлению оси Ox</option><option>Против направления оси Ox</option></select></div>
+        <div class="input-group"><label for="s2spd">Модуль скорости</label><select id="s2spd"><option value="">Выберите</option><option>Модуль скорости увеличивается</option><option>Модуль скорости уменьшается</option><option>Модуль скорости не изменяется</option></select></div>
+      </div>
+      <div class="btn-row"><button class="primary" id="check2">Проверить</button><button class="ok hidden" id="nav2"></button></div>
+      <div class="feedback" id="fb2"></div></div>
+    </div>
+  `);
+  document.getElementById('check2').addEventListener('click',checkStage2);
+}
+
+function checkStage2(){
+  const t=stage2Tasks[appState.stage2Index],dir=document.getElementById('s2dir').value,spd=document.getElementById('s2spd').value;
+  if(!dir||!spd){showFeedback('fb2','bad','Выберите оба ответа.');return}
+  const local=(dir===t.direction?1:0)+(spd===t.speed?1:0);
+  if(!t._scored){appState.score+=local;appState.correct+=local;appState.diagnostics.vt.ok+=local;appState.diagnostics.vt.total+=2;t._scored=true}
+  showFeedback('fb2',local===2?'ok':'info',local===2?`Верно. ${t.explain}`:`Верно ${local} из 2. ${t.explain}`);
+  document.getElementById('check2').disabled=true;
+  const nav=document.getElementById('nav2');nav.classList.remove('hidden');
+  const last=appState.stage2Index===stage2Tasks.length-1;
+  nav.textContent=last?'Перейти к этапу 3':'Следующая ситуация';
+  nav.addEventListener('click',()=>{
+    if(last){appState.stageDone[1]=true;updateTop();goToStage(2)}
+    else{appState.stage2Index++;renderStage2()}
+  },{once:true});
+  updateTop();
+}
+
+function renderStage3(){
+  const t=stage3Tasks[appState.stage3Index];
+  appState.stage3Decision=null;appState.stage3Selection=null;
+  mount(`
+    <div class="stage-title"><div><div class="stage-num">Этап 3</div><h2>Изменяется ли направление движения?</h2></div><div class="tag">${t.name} · ${appState.stage3Index+1} / ${stage3Tasks.length}</div></div>
+    <p class="lead">Сначала выберите «Меняется» или «Не меняется». Если направление меняется — затем выберите точку на графике.</p>
+    <div class="grid-2">
+      <div class="task-card"><h3>График</h3><div class="svg-box" id="stage3svgBox">${drawClickableStage3(t)}</div><div class="status-line" id="stage3pick">Точка не выбрана</div></div>
+      <div class="task-card"><h3>Ответ</h3>
+        <div class="btn-row"><button class="answer-choice" id="changeYes">Меняется</button><button class="answer-choice" id="changeNo">Не меняется</button></div>
+        <div class="btn-row"><button class="primary" id="check3">Проверить</button><button class="ok hidden" id="nav3"></button></div>
+        <div class="feedback" id="fb3"></div>
+      </div>
+    </div>
+  `);
+  bindStage3Clicks();
+  document.getElementById('changeYes').addEventListener('click',()=>setStage3Decision('change'));
+  document.getElementById('changeNo').addEventListener('click',()=>setStage3Decision('no-change'));
+  document.getElementById('check3').addEventListener('click',checkStage3);
+}
+
+function drawClickableStage3(task){
+  const width=430,height=280,margin={left:68,right:42,top:28,bottom:42},innerW=width-margin.left-margin.right,innerH=height-margin.top-margin.bottom;
+  const xScale=x=>margin.left+(x/9)*innerW,yScale=y=>margin.top+((3-y)/6)*innerH;
+  let base=drawGridGraph({points:task.points,yLabel:'vₓ',yMin:-3,yMax:3,xMax:9,width,height,candidates:task.zeroCandidates});
+  const overlay=task.zeroCandidates.map(c=>`<circle class="c-point" data-x="${c}" cx="${xScale(c)}" cy="${yScale(0)}" r="18" fill="rgba(37,99,235,0.001)" stroke="none" style="cursor:pointer"/>`).join('');
+  return base.replace('</svg>',`${overlay}</svg>`);
+}
+
+function setStage3Decision(value){
+  appState.stage3Decision=value;
+  document.getElementById('changeYes').classList.toggle('selected',value==='change');
+  document.getElementById('changeNo').classList.toggle('selected',value==='no-change');
+  if(value==='no-change'){
+    appState.stage3Selection=null;
+    document.getElementById('stage3pick').textContent='Точка не требуется';
+    document.querySelectorAll('.c-point').forEach(p=>p.setAttribute('fill','rgba(37,99,235,0.001)'));
+  }else{
+    document.getElementById('stage3pick').textContent=appState.stage3Selection===null?'Выберите точку на графике':`Выбрано: t = ${appState.stage3Selection} с`;
+  }
+}
+
+function bindStage3Clicks(){
+  document.querySelectorAll('.c-point').forEach(el=>el.addEventListener('click',()=>{
+    if(appState.stage3Decision!=='change')setStage3Decision('change');
+    appState.stage3Selection=Number(el.dataset.x);
+    document.getElementById('stage3pick').textContent=`Выбрано: t = ${appState.stage3Selection} с`;
+    document.querySelectorAll('.c-point').forEach(p=>p.setAttribute('fill','rgba(37,99,235,0.001)'));
+    el.setAttribute('fill','rgba(37,99,235,0.22)');
+  }));
+}
+
+function checkStage3(){
+  const t=stage3Tasks[appState.stage3Index];
+  if(!appState.stage3Decision){showFeedback('fb3','bad','Выберите: направление меняется или не меняется.');return}
+  if(appState.stage3Decision==='change'&&appState.stage3Selection===null){showFeedback('fb3','bad','Вы выбрали «Меняется». Теперь выберите точку на графике.');return}
+  const expected=t.correct===null?'no-change':'change';
+  const okDecision=appState.stage3Decision===expected;
+  const okPoint=expected==='no-change'||appState.stage3Selection===t.correct;
+  const ok=okDecision&&okPoint;
+  if(!t._scored){appState.score+=ok?1:0;appState.correct+=ok?1:0;appState.diagnostics.dir.ok+=ok?1:0;appState.diagnostics.dir.total+=1;t._scored=true}
+  let msg;
+  if(ok)msg=t.correct===null?'Верно: направление движения не изменяется.':`Верно: направление изменяется при t = ${t.correct} с.`;
+  else if(t.correct===null)msg='Неверно: на этом графике направление движения не изменяется.';
+  else msg=`Неверно: направление изменяется при t = ${t.correct} с.`;
+  showFeedback('fb3',ok?'ok':'info',msg);
+  document.getElementById('check3').disabled=true;document.getElementById('changeYes').disabled=true;document.getElementById('changeNo').disabled=true;
+  const nav=document.getElementById('nav3');nav.classList.remove('hidden');
+  const last=appState.stage3Index===stage3Tasks.length-1;
+  nav.textContent=last?'Перейти к этапу 4':'Следующий график';
+  nav.addEventListener('click',()=>{
+    if(last){appState.stageDone[2]=true;updateTop();goToStage(3)}
+    else{appState.stage3Index++;renderStage3()}
+  },{once:true});
+  updateTop();
+}
+
+function renderStage4(){
+  mount(`
+    <div class="stage-title"><div><div class="stage-num">Этап 4</div><h2>Постройте график <i>v<sub>x</sub>(t)</i> по описанию</h2></div><div class="tag">Финальное задание</div></div>
+    <p class="lead">Перетаскивайте синие точки вверх и вниз. Точки фиксируются на линиях сетки.</p>
+    <div class="builder-desc">
+      В момент <b>t = 0</b> тело находится в покое.<br>
+      В течение первых <b>3 с</b> тело движется <b>по направлению оси Ox</b>, и <b>модуль скорости увеличивается</b>.<br>
+      Следующие <b>2 с</b> движение <b>равномерное</b>.<br>
+      За следующие <b>2 с</b> модуль скорости <b>уменьшается до нуля</b>.<br>
+      После этого тело движется <b>против направления оси Ox</b>, увеличивая модуль скорости.
+    </div>
+    <div class="grid-2" style="margin-top:14px">
+      <div class="task-card"><h3>Построение</h3><div class="svg-box">${drawBuilder()}</div><div class="legend-inline"><span>моменты времени: 0, 3, 5, 7 и 10 с</span><span>ненулевые значения скорости выбираются свободно</span></div></div>
+      <div class="task-card"><h3>Действия</h3><div class="btn-row"><button class="primary" id="check4">Проверить</button><button class="secondary" id="reset4">Сбросить</button><button class="ok hidden" id="finalBtn">Показать итог</button></div><div class="feedback" id="fb4"></div></div>
+    </div>
+  `);
+  bindBuilder();
+  document.getElementById('check4').addEventListener('click',checkStage4);
+  document.getElementById('reset4').addEventListener('click',()=>{appState.builder.values=[0,0,0,0,0];renderStage4()});
+  document.getElementById('finalBtn').addEventListener('click',renderFinal);
+}
+
+function drawBuilder(){
+  const width=540,height=330,margin={left:78,right:48,top:32,bottom:46};
+  const innerW=width-margin.left-margin.right,innerH=height-margin.top-margin.bottom;
+  const xPos=[0,3,5,7,10],xMax=10,yMin=-3,yMax=3;
+  const xScale=x=>margin.left+(x/xMax)*innerW,yScale=v=>margin.top+((yMax-v)/(yMax-yMin))*innerH,axisY=yScale(0);
+  const pts=xPos.map((x,i)=>({x:xScale(x),y:yScale(appState.builder.values[i])}));
+  let grid='';
+  for(let x=0;x<=10;x++){const px=xScale(x);grid+=`<line x1="${px}" y1="${margin.top}" x2="${px}" y2="${margin.top+innerH}" stroke="#94A3B8" stroke-width="0.8" stroke-dasharray="3 3"/>`}
+  for(let y=-3;y<=3;y++){const py=yScale(y);grid+=`<line x1="${margin.left}" y1="${py}" x2="${margin.left+innerW}" y2="${py}" stroke="#94A3B8" stroke-width="0.8" stroke-dasharray="3 3"/>`}
+  const axisEndX=margin.left+innerW+9;
+  return `<svg id="builderSvg" viewBox="0 0 ${width} ${height}" aria-label="конструктор графика">
+    <rect width="${width}" height="${height}" fill="#fff"/>${grid}
+    <line x1="${margin.left}" y1="${axisY}" x2="${axisEndX}" y2="${axisY}" stroke="#000" stroke-width="1.8"/><polygon points="${axisEndX},${axisY} ${axisEndX-8},${axisY-4} ${axisEndX-8},${axisY+4}" fill="#000"/>
+    <line x1="${margin.left}" y1="${margin.top+innerH}" x2="${margin.left}" y2="${margin.top-9}" stroke="#000" stroke-width="1.8"/><polygon points="${margin.left},${margin.top-9} ${margin.left-4},${margin.top-1} ${margin.left+4},${margin.top-1}" fill="#000"/>
+    <text x="${margin.left-12}" y="${axisY+17}" text-anchor="end" font-size="14" font-weight="700">0</text>
+    <text x="${axisEndX-2}" y="${axisY-8}" text-anchor="end" font-size="16" font-style="italic" font-weight="700">t, с</text>
+    <text x="${margin.left-10}" y="${margin.top-13}" text-anchor="end" font-size="16" font-style="italic" font-weight="700">vₓ, м/с</text>
+    ${xPos.filter(x=>x!==0).map(x=>`<text x="${xScale(x)}" y="${axisY+19}" text-anchor="middle" font-size="13" fill="#475569">${x}</text>`).join('')}
+    ${[-3,-2,-1,1,2,3].map(y=>`<text x="${margin.left-9}" y="${yScale(y)+4}" text-anchor="end" font-size="13" fill="#475569">${y}</text>`).join('')}
+    <polyline id="builderLine" points="${pts.map(p=>`${p.x},${p.y}`).join(' ')}" fill="none" stroke="#1d3b8b" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+    ${pts.map((p,i)=>`<circle class="drag-point" data-i="${i}" cx="${p.x}" cy="${p.y}" r="9" fill="#1d3b8b" stroke="#fff" stroke-width="2"/>`).join('')}
+  </svg>`;
+}
+
+function bindBuilder(){
+  const svg=document.getElementById('builderSvg');if(!svg)return;
+  const height=330,margin={top:32,bottom:46},innerH=height-margin.top-margin.bottom,yMin=-3,yMax=3;
+  const yScale=v=>margin.top+((yMax-v)/(yMax-yMin))*innerH;
+  const clientToValue=clientY=>{
+    const pt=svg.createSVGPoint();pt.x=0;pt.y=clientY;
+    const ctm=svg.getScreenCTM();
+    if(!ctm)return 0;
+    const local=pt.matrixTransform(ctm.inverse());
+    const raw=yMax-((local.y-margin.top)/innerH)*(yMax-yMin);
+    return Math.max(yMin,Math.min(yMax,Math.round(raw)));
+  };
+  const refresh=()=>{
+    const circles=[...svg.querySelectorAll('.drag-point')];
+    circles.forEach((c,i)=>c.setAttribute('cy',yScale(appState.builder.values[i])));
+    document.getElementById('builderLine').setAttribute('points',circles.map(c=>`${c.getAttribute('cx')},${c.getAttribute('cy')}`).join(' '));
+  };
+  const move=e=>{
+    if(appState.builder.dragging===null)return;
+    if(e.cancelable)e.preventDefault();
+    appState.builder.values[appState.builder.dragging]=clientToValue(e.clientY);refresh();
+  };
+  const stop=()=>{appState.builder.dragging=null;window.removeEventListener('pointermove',move);window.removeEventListener('pointerup',stop);window.removeEventListener('pointercancel',stop)};
+  svg.querySelectorAll('.drag-point').forEach(c=>c.addEventListener('pointerdown',e=>{
+    if(e.cancelable)e.preventDefault();
+    appState.builder.dragging=Number(c.dataset.i);
+    window.addEventListener('pointermove',move,{passive:false});window.addEventListener('pointerup',stop,{once:true});window.addEventListener('pointercancel',stop,{once:true});
+  }));
+}
+
+function checkStage4(){
+  const v=appState.builder.values;
+  const criteria=[v[0]===0,v[1]>0,v[2]===v[1]&&v[2]>0,v[3]===0,v[4]<0];
+  const ok=criteria.every(Boolean);
+  if(!appState.stageDone[3]){appState.score+=ok?2:0;appState.correct+=ok?2:0;appState.diagnostics.build.ok+=ok?2:0;appState.diagnostics.build.total+=2;appState.stageDone[3]=true}
+  const details=[
+    `${criteria[0]?'✓':'✗'} при t = 0: vₓ = 0`,`${criteria[1]?'✓':'✗'} к t = 3 с: vₓ > 0`,`${criteria[2]?'✓':'✗'} от 3 до 5 с: vₓ = const > 0`,`${criteria[3]?'✓':'✗'} при t = 7 с: vₓ = 0`,`${criteria[4]?'✓':'✗'} после 7 с: vₓ < 0`
+  ].join('<br>');
+  showFeedback('fb4',ok?'ok':'info',`${ok?'Верно.':'Не всё верно.'}<br>${details}`);
+  document.getElementById('finalBtn').classList.remove('hidden');updateTop();
+}
+
+function renderFinal(){
+  document.getElementById('progressBar').style.width='100%';
+  const blocks=Object.values(appState.diagnostics).map(item=>{
+    const ratio=item.total?item.ok/item.total:0,status=ratio>=.75?'ok':ratio>=.45?'info':'bad';
+    const title=status==='ok'?'Получается уверенно':status==='info'?'Есть неточности':'Нужно повторить';
+    return `<div class="summary-card"><h3>${item.name}</h3><div class="feedback ${status}" style="display:block;margin-top:0">${title}: ${item.ok} из ${item.total}</div></div>`;
+  }).join('');
+  const rec=[];
+  if(appState.diagnostics.xt.ok<appState.diagnostics.xt.total)rec.push('<li>Не связывайте знак координаты x со знаком скорости: смотрите на наклон x(t).</li>');
+  if(appState.diagnostics.vt.ok<appState.diagnostics.vt.total)rec.push('<li>Повторите определение направления движения и изменения |v| по графику vₓ(t).</li>');
+  if(appState.diagnostics.dir.ok<appState.diagnostics.dir.total)rec.push('<li>Повторите ситуации с vₓ = 0 и изменением направления движения.</li>');
+  if(appState.diagnostics.build.ok<appState.diagnostics.build.total)rec.push('<li>Ещё раз соберите график vₓ(t) по словесному описанию движения.</li>');
+  if(!rec.length)rec.push('<li>Все типы заданий выполнены уверенно.</li>');
+  mount(`<div class="stage-title"><div><div class="stage-num">Итог</div><h2>Результаты тренажёра</h2></div><div class="tag">Баллы: ${appState.score} / 30</div></div><div class="final-grid">${blocks}</div><div class="summary-card" style="margin-top:14px"><h3>Рекомендации</h3><ul>${rec.join('')}</ul></div><div class="btn-row"><button class="primary" id="restart">Пройти заново</button><button class="secondary" id="back4">Вернуться к построению</button></div>`);
+  document.getElementById('restart').addEventListener('click',()=>location.reload());
+  document.getElementById('back4').addEventListener('click',()=>goToStage(3));
+}
+
+function goToStage(i){appState.stage=i;updateTop();[renderStage1,renderStage2,renderStage3,renderStage4][i]()}
+initTheme();
+updateTop();goToStage(0);
+</script>
+</body>
+</html>
